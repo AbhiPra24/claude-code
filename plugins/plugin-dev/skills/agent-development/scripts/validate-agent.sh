@@ -45,7 +45,7 @@ fi
 echo "✅ Frontmatter properly closed"
 
 # Extract frontmatter and system prompt
-FRONTMATTER=$(sed -n '/^---$/,/^---$/{ /^---$/d; p; }' "$AGENT_FILE")
+FRONTMATTER=$(awk 'NR==1 && /^---$/ { next } /^---$/ { exit } { print }' "$AGENT_FILE")
 SYSTEM_PROMPT=$(awk '/^---$/{i++; next} i>=2' "$AGENT_FILE")
 
 # Check 4: Required fields
@@ -88,7 +88,12 @@ else
 fi
 
 # Check description field
-DESCRIPTION=$(echo "$FRONTMATTER" | grep '^description:' | sed 's/description: *//')
+DESCRIPTION=$(echo "$FRONTMATTER" | awk '
+  /^description:[[:space:]]*[|>]/ { in_desc=1; sub(/^description:[[:space:]]*[|>]/, ""); next }
+  /^description:/ { in_desc=1; sub(/^description:[[:space:]]*/, ""); print; next }
+  in_desc && /^[a-zA-Z0-9_-]+:/ { in_desc=0 }
+  in_desc { print }
+' | sed '/^[[:space:]]*$/d')
 
 if [ -z "$DESCRIPTION" ]; then
   echo "❌ Missing required field: description"

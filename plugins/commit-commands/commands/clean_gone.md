@@ -25,19 +25,24 @@ You need to execute the following bash commands to clean up stale local branches
 3. **Finally, remove worktrees and delete [gone] branches (handles both regular and worktree branches)**
    Execute this command:
    ```bash
-   # Process all [gone] branches, removing '+' prefix if present
-   git branch -v | grep '\[gone\]' | sed 's/^[+* ]//' | awk '{print $1}' | while read branch; do
-     echo "Processing branch: $branch"
-     # Find and remove worktree if it exists
-     worktree=$(git worktree list | grep "\\[$branch\\]" | awk '{print $1}')
-     if [ ! -z "$worktree" ] && [ "$worktree" != "$(git rev-parse --show-toplevel)" ]; then
-       echo "  Removing worktree: $worktree"
-       git worktree remove --force "$worktree"
-     fi
-     # Delete the branch
-     echo "  Deleting branch: $branch"
-     git branch -D "$branch"
-   done
+    # Process all [gone] branches, removing '+' or '*' prefix if present
+    CURRENT_BRANCH=$(git branch --show-current 2>/dev/null || true)
+    git branch -v | grep '\[gone\]' | sed -E 's/^[+* ]+[ ]*//' | awk '{print $1}' | while read -r branch; do
+      echo "Processing branch: $branch"
+      # Find and remove worktree if it exists
+      worktree=$(git worktree list --porcelain | grep -B2 "^branch refs/heads/$branch$" | grep "^worktree " | sed 's/^worktree //' || true)
+      if [ ! -z "$worktree" ] && [ "$worktree" != "$(git rev-parse --show-toplevel)" ]; then
+        echo "  Removing worktree: $worktree"
+        git worktree remove --force "$worktree"
+      fi
+      # Delete the branch if not currently checked out
+      if [ "$branch" = "$CURRENT_BRANCH" ]; then
+        echo "  Skipping active branch: $branch (switch branches before deleting)"
+      else
+        echo "  Deleting branch: $branch"
+        git branch -D "$branch"
+      fi
+    done
    ```
 
 ## Expected Behavior

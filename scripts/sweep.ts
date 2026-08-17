@@ -155,10 +155,12 @@ async function closeExpired(owner: string, repo: string) {
 
 // --
 
-const owner = process.env.GITHUB_REPOSITORY_OWNER;
-const repo = process.env.GITHUB_REPOSITORY_NAME;
+const repoEnv = process.env.GITHUB_REPOSITORY || "";
+const [repoOwner, repoName] = repoEnv.includes("/") ? repoEnv.split("/") : ["", ""];
+const owner = process.env.GITHUB_REPOSITORY_OWNER || repoOwner;
+const repo = process.env.GITHUB_REPOSITORY_NAME || repoName;
 if (!owner || !repo)
-  throw new Error("GITHUB_REPOSITORY_OWNER and GITHUB_REPOSITORY_NAME required");
+  throw new Error("GITHUB_REPOSITORY or GITHUB_REPOSITORY_OWNER/GITHUB_REPOSITORY_NAME required");
 
 if (DRY_RUN) console.log("DRY RUN — no changes will be made\n");
 

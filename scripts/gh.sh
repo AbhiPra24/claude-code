@@ -73,8 +73,13 @@ for arg in "$@"; do
   fi
 done
 
+if [[ "$skip_next" == true ]]; then
+  echo "Error: flag missing required value argument" >&2
+  exit 1
+fi
+
 if [[ "$CMD" == "search issues" ]]; then
-  QUERY="${POSITIONAL[0]:-}"
+  QUERY="${POSITIONAL[*]:-}"
   QUERY_LOWER=$(echo "$QUERY" | tr '[:upper:]' '[:lower:]')
   if [[ "$QUERY_LOWER" == *"repo:"* || "$QUERY_LOWER" == *"org:"* || "$QUERY_LOWER" == *"user:"* ]]; then
     echo "Error: search query must not contain repo:, org:, or user: qualifiers (e.g., ./scripts/gh.sh search issues \"bug report\" --limit 10)" >&2

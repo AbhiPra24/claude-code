@@ -33,8 +33,8 @@ if [ ! -f "$FILE" ]; then
   exit 1
 fi
 
-# Extract frontmatter
-FRONTMATTER=$(sed -n '/^---$/,/^---$/{ /^---$/d; p; }' "$FILE")
+# Extract frontmatter (first block only)
+FRONTMATTER=$(awk 'NR==1 && /^---$/ { next } /^---$/ { exit } { print }' "$FILE")
 
 if [ -z "$FRONTMATTER" ]; then
   echo "Error: No frontmatter found in $FILE" >&2
@@ -48,12 +48,11 @@ if [ -z "$FIELD" ]; then
 fi
 
 # Extract specific field
-VALUE=$(echo "$FRONTMATTER" | grep "^${FIELD}:" | sed "s/${FIELD}: *//" | sed 's/^"\(.*\)"$/\1/' | sed "s/^'\\(.*\\)'$/\\1/")
-
-if [ -z "$VALUE" ]; then
+if ! echo "$FRONTMATTER" | grep -q "^${FIELD}:"; then
   echo "Error: Field '$FIELD' not found in frontmatter" >&2
   exit 1
 fi
 
+VALUE=$(echo "$FRONTMATTER" | grep "^${FIELD}:" | sed "s/^${FIELD}: *//" | sed 's/^"\(.*\)"$/\1/' | sed "s/^'\\(.*\\)'$/\\1/")
 echo "$VALUE"
 exit 0

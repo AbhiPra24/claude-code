@@ -86,14 +86,19 @@ Environment Variables:
   }
   console.log("[DEBUG] GitHub token found");
 
-  const owner = "anthropics";
-  const repo = "claude-code";
+  const repoEnv = process.env.GITHUB_REPOSITORY || "";
+  const [repoOwner, repoName] = repoEnv.includes("/") ? repoEnv.split("/") : ["", ""];
+  const owner = process.env.GITHUB_REPOSITORY_OWNER || repoOwner || "anthropics";
+  const repo = process.env.GITHUB_REPOSITORY_NAME || repoName || "claude-code";
   const dryRun = process.env.DRY_RUN !== "false";
   const maxIssueNumber = parseInt(process.env.MAX_ISSUE_NUMBER || "4050", 10);
   const minIssueNumber = parseInt(process.env.MIN_ISSUE_NUMBER || "1", 10);
+  const daysBack = process.env.DAYS_BACK ? parseInt(process.env.DAYS_BACK, 10) : null;
+  const cutoffDate = daysBack ? new Date(Date.now() - daysBack * 86400000) : null;
   
   console.log(`[DEBUG] Repository: ${owner}/${repo}`);
   console.log(`[DEBUG] Dry run mode: ${dryRun}`);
+  if (cutoffDate) console.log(`[DEBUG] Cutoff date (${daysBack} days back): ${cutoffDate.toISOString()}`);
   console.log(`[DEBUG] Looking at issues between #${minIssueNumber} and #${maxIssueNumber}`);
 
   console.log(`[DEBUG] Fetching issues between #${minIssueNumber} and #${maxIssueNumber}...`);
@@ -109,15 +114,21 @@ Environment Variables:
     
     if (pageIssues.length === 0) break;
     
-    // Filter to only include issues within the specified range
-    const filteredIssues = pageIssues.filter(issue => 
-      issue.number >= minIssueNumber && issue.number < maxIssueNumber
-    );
+    // Filter to only include issues within the specified range and time cutoff
+    const filteredIssues = pageIssues.filter(issue => {
+      const inRange = issue.number >= minIssueNumber && issue.number < maxIssueNumber;
+      const inTime = !cutoffDate || new Date(issue.created_at) >= cutoffDate;
+      return inRange && inTime;
+    });
     allIssues.push(...filteredIssues);
     
-    // If the oldest issue in this page is still above our minimum, we need to continue
-    // but if the oldest issue is below our minimum, we can stop
+    // Check if issues in this page are older than cutoffDate
     const oldestIssueInPage = pageIssues[pageIssues.length - 1];
+    if (cutoffDate && oldestIssueInPage && new Date(oldestIssueInPage.created_at) < cutoffDate) {
+      console.log(`[DEBUG] Oldest issue in page #${page} created at ${oldestIssueInPage.created_at}, older than cutoff, stopping`);
+      break;
+    }
+
     if (oldestIssueInPage && oldestIssueInPage.number >= maxIssueNumber) {
       console.log(`[DEBUG] Oldest issue in page #${page} is #${oldestIssueInPage.number}, continuing...`);
     } else if (oldestIssueInPage && oldestIssueInPage.number < minIssueNumber) {
