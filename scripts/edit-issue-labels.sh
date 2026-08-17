@@ -8,6 +8,8 @@
 
 set -euo pipefail
 
+REPO="${GH_REPO:-${GITHUB_REPOSITORY:-anthropics/claude-code}}"
+
 # Read from event payload so the issue number is bound to the triggering event.
 # Falls back to workflow_dispatch inputs for manual runs.
 ISSUE=$(jq -r '.issue.number // .inputs.issue_number // empty' "${GITHUB_EVENT_PATH:?GITHUB_EVENT_PATH not set}")
@@ -23,10 +25,18 @@ REMOVE_LABELS=()
 while [[ $# -gt 0 ]]; do
   case $1 in
     --add-label)
+      if [[ $# -lt 2 ]]; then
+        echo "Error: --add-label requires a label argument" >&2
+        exit 1
+      fi
       ADD_LABELS+=("$2")
       shift 2
       ;;
     --remove-label)
+      if [[ $# -lt 2 ]]; then
+        echo "Error: --remove-label requires a label argument" >&2
+        exit 1
+      fi
       REMOVE_LABELS+=("$2")
       shift 2
       ;;
@@ -42,7 +52,7 @@ if [[ ${#ADD_LABELS[@]} -eq 0 && ${#REMOVE_LABELS[@]} -eq 0 ]]; then
 fi
 
 # Fetch valid labels from the repo
-VALID_LABELS=$(gh label list --limit 500 --json name --jq '.[].name')
+VALID_LABELS=$(gh label list --repo "$REPO" --limit 500 --json name --jq '.[].name')
 
 # Filter to only labels that exist in the repo
 FILTERED_ADD=()
@@ -74,7 +84,7 @@ for label in "${FILTERED_REMOVE[@]}"; do
   GH_ARGS+=("--remove-label" "$label")
 done
 
-gh "${GH_ARGS[@]}"
+gh "${GH_ARGS[@]}" --repo "$REPO"
 
 if [[ ${#FILTERED_ADD[@]} -gt 0 ]]; then
   echo "Added: ${FILTERED_ADD[*]}"

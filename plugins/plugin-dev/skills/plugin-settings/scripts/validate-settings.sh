@@ -38,7 +38,7 @@ fi
 echo "✅ File is readable"
 
 # Check 3: Has frontmatter markers
-MARKER_COUNT=$(grep -c '^---$' "$SETTINGS_FILE" 2>/dev/null || echo "0")
+MARKER_COUNT=$(grep -c '^---$' "$SETTINGS_FILE" || true)
 
 if [ "$MARKER_COUNT" -lt 2 ]; then
   echo "❌ Invalid frontmatter: found $MARKER_COUNT '---' markers (need at least 2)"
@@ -52,7 +52,7 @@ fi
 echo "✅ Frontmatter markers present"
 
 # Check 4: Extract and validate frontmatter
-FRONTMATTER=$(sed -n '/^---$/,/^---$/{ /^---$/d; p; }' "$SETTINGS_FILE")
+FRONTMATTER=$(awk 'NR==1 && /^---$/ { next } /^---$/ { exit } { print }' "$SETTINGS_FILE")
 
 if [ -z "$FRONTMATTER" ]; then
   echo "❌ Empty frontmatter (nothing between --- markers)"
